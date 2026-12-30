@@ -618,7 +618,7 @@ function readIconItemKey(img){
             entry.costText = entry.cost?.text;
             entry.itemName = NormalizeQuickbuyItemName(entry.nameText);
             entry.nameKey = ResolveQuickbuyItemKey(entry.itemName);
-            entry.itemKey = entry.nameKey || readIconItemKey(entry.icon.image) || CanonicalizeQuickbuyItemName(entry.itemName);
+            entry.itemKey = entry.nameKey || readIconItemKey(entry.icon.image);
             entry.baseSoulsCost = ParseQuickbuySoulsCost(entry.costText);
         }
         for (const sale of sales) {
