@@ -484,17 +484,37 @@ function BuildQuickbuyQueueCostProgress(quickbuyQueueEntries,currentSoulsAmount,
         return items;
     }
 
-function BuildQuickbuyIconKeyMap(){
-	const map=Object.create(null);
-	if(typeof MOD_ICONS==='undefined'||!MOD_ICONS)return map;
+// MOD_ICONS lists every item under all of its localized names. Recipes use the
+// English name, so link the names sharing an icon to the recipe key among them.
+function BuildQuickbuyItemKeyMaps(){
+	const maps={icon:Object.create(null),name:Object.create(null),recipe:Object.create(null)};
+	for(let upgradeName in QUICKBUY_RAW_RECIPE_COMPONENTS){
+		for(const name of [upgradeName].concat(QUICKBUY_RAW_RECIPE_COMPONENTS[upgradeName]))maps.recipe[CanonicalizeQuickbuyItemName(name)]=true;
+	}
+	if(typeof MOD_ICONS==='undefined'||!MOD_ICONS)return maps;
+	const iconByName=Object.create(null);
 	for(let name in MOD_ICONS){
 		if(!Object.prototype.hasOwnProperty.call(MOD_ICONS,name))continue;
 		const match=String(MOD_ICONS[name]||'').match(/([^/\\"]+?)(?:\.[a-z0-9_]+)?["')]*$/i);
-		if(match&&match[1])map[match[1].toLowerCase()]=CanonicalizeQuickbuyItemName(name);
+		if(!match||!match[1])continue;
+		const icon=match[1].toLowerCase(), key=CanonicalizeQuickbuyItemName(name);
+		iconByName[name]=icon;
+		if(key&&(!maps.icon[icon]||(maps.recipe[key]&&!maps.recipe[maps.icon[icon]])))maps.icon[icon]=key;
 	}
-	return map;
+	for(let name in iconByName){
+		const key=maps.icon[iconByName[name]];
+		if(key)maps.name[NormalizeQuickbuyItemName(name).toLowerCase()]=key;
+	}
+	return maps;
 }
-const QUICKBUY_ICON_TO_KEY=BuildQuickbuyIconKeyMap();
+const QUICKBUY_ITEM_KEYS=BuildQuickbuyItemKeyMaps();
+const QUICKBUY_ICON_TO_KEY=QUICKBUY_ITEM_KEYS.icon;
+
+function ResolveQuickbuyItemKey(itemNameText){
+	const key=CanonicalizeQuickbuyItemName(itemNameText);
+	if(QUICKBUY_ITEM_KEYS.recipe[key])return key;
+	return QUICKBUY_ITEM_KEYS.name[NormalizeQuickbuyItemName(itemNameText).toLowerCase()]||'';
+}
 
 function readIconItemKey(img){
 	if(!isAlive(img))return '';
@@ -597,8 +617,8 @@ function readIconItemKey(img){
             entry.nameText = entry.name?.text;
             entry.costText = entry.cost?.text;
             entry.itemName = NormalizeQuickbuyItemName(entry.nameText);
-            entry.nameKey = CanonicalizeQuickbuyItemName(entry.itemName);
-            entry.itemKey = entry.nameKey || readIconItemKey(entry.icon.image);
+            entry.nameKey = ResolveQuickbuyItemKey(entry.itemName);
+            entry.itemKey = entry.nameKey || readIconItemKey(entry.icon.image) || CanonicalizeQuickbuyItemName(entry.itemName);
             entry.baseSoulsCost = ParseQuickbuySoulsCost(entry.costText);
         }
         for (const sale of sales) {
