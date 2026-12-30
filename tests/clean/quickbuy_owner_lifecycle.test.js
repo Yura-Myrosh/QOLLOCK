@@ -555,3 +555,38 @@ test("quickbuy companion resolves StatsAndModsContainer inside QOLRateSrc_low wr
     env.refresh();
     assert.equal(env.total.text, "800");
 });
+
+function upgradePath({ add, queue, retired, outer, item }, names, icons = ["", "", ""]) {
+    queue.SetParent(retired);
+    const current = add(outer, "QuickbuyQueue");
+    return ["1600", "3200", "6400"].map((price, i) => {
+        const row = item(current, price, names[i]);
+        row.image.SetAttributeString("src", icons[i]);
+        return row;
+    });
+}
+
+for (const [language, names] of Object.entries({
+    english: ["Extra Spirit", "Improved Spirit", "Boundless Spirit"],
+    ukrainian: ["Додатковий дух", "Покращений дух", "Вільний дух"],
+    french: ["Surplus spirituel", "Esprit amélioré", "Profusion spirituelle"],
+    japanese: ["エクストラスピリット", "グレータースピリット", "バウンドレススピリット"]
+})) {
+    test("queued upgrades credit their components under " + language + " item names", t => {
+        const env = quickbuy(t);
+        const rows = upgradePath(env, names);
+        env.gold.text = "0";
+        env.refresh();
+        assert.deepEqual(rows.map(row => row.remaining.text), ["1600", "3200", "6400"]);
+        assert.equal(env.total.text, "6400");
+    });
+}
+
+test("queued upgrades with unlisted names credit components through their native icons", t => {
+    const env = quickbuy(t);
+    const rows = upgradePath(env, ["Unlisted 1", "Unlisted 2", "Unlisted 3"],
+        ["s2r://panorama/images/items/spirit/extra_spirit_psd.vtex", "s2r://panorama/images/items/spirit/improved_spirit_psd.vtex", "s2r://panorama/images/items/spirit/boundless_spirit_psd.vtex"]);
+    env.gold.text = "0";
+    env.refresh();
+    assert.deepEqual(rows.map(row => row.remaining.text), ["1600", "3200", "6400"]);
+});
